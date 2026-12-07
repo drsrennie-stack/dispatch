@@ -34,9 +34,11 @@
    |---|---|---|---|
    | #2A221C body text | #FFFFFF | 15.6:1 | Pass AAA |
    | #6B5F55 muted labels | #FFFFFF | 6.2:1 | Pass AA |
-   | #8A6420 gold highlights | #FFFFFF | 5.4:1 | Pass AA |
+   | #A9843F deep brushed gold, large text only (numerals, heading highlights, slop score) | #FFFFFF | 3.5:1 | Pass AA large text |
+   | #A0522D terra cotta small labels (eyebrow, done list) | #FFFFFF | 5.6:1 | Pass AA |
    | #946410 "needs you" amber | #FFFFFF | 5.1:1 | Pass AA |
-   | #211B17 primary button text | #D6AB5E gold button | 8.0:1 | Pass AAA |
+   | #A0522D terra cotta section labels | #FFFFFF | 5.6:1 | Pass AA |
+   | #211B17 button and selected tab text | #B8924A brushed gold fill | 5.9:1 | Pass AA |
    | #766A60 placeholder | #FFFFFF | about 5:1 | Pass AA |
    | #F7F2EB switch label (selected) | #2A221C | 14.1:1 | Pass AAA |
    Status is never shown by color alone: every dot sits beside a word (Queued, Needs you, Clear).
