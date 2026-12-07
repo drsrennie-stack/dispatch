@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispatch</title>
+<meta name="claude:search" content="Dispatch is a private project board where each project has one home and a queue of asks. You pick a project, type or speak an ask, and say what done looks like; asks are worked later and each card reports back with results, the latest from its home and a slop rating. It looks like a narrated video lesson player: dark rounded windows with traffic-light dots, small spaced labels, frosted glass cards and a status bar in warm brown-grey on a light page, with a minimal white version.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, cinematic, like her narrated video lessons.
+   IDEA: a video player window: dark rounded frame, title bar, glass cards, status bar.
+   PICTURE: the queue window with its grid of glass project cards.
+   COLOUR and TYPE: light page, warm greige page, brown-grey windows, brushed gold, terra cotta and a color per group; Plus Jakarta Sans throughout.
+   LAYOUT: pill label, queue window, done window, guide window, slide-in project drawer. */
+:root{color-scheme:light;--page:#E9E2D8;--page2:#D8CDBF;--text:#2A221C;--win:#211B17;--glass:rgba(255,236,214,.06);--glass2:rgba(255,236,214,.10);--line:rgba(255,236,214,.13);--line2:rgba(255,236,214,.26);--ink:#F7F2EB;--mute:#BDB2A5;--live:#6FCF8E;--amber:#E8B04B;--gold:#D6AB5E;--goldfill:#D6AB5E;--field:rgba(0,0,0,.25);--opt:#2B241F;--well:rgba(0,0,0,.28);--track:rgba(255,255,255,.1);--ph:#A0958A;--terra:#DA8C62;--blue:#93B7CC;--olive:#BFB27A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(160deg,var(--page),var(--page2)) fixed;color:var(--text);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+em,i,cite,address{font-style:normal}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;background:#211B17;color:#fff;padding:10px 14px;z-index:50}.skip:focus{top:12px}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* White version: minimal. White windows, hairlines, no glow, one gold accent. */
+:root[data-look=white]{--page:#F6F4F1;--page2:#F6F4F1;--win:#FFFFFF;--glass:#FFFFFF;--glass2:#FBFAF8;--line:rgba(42,34,28,.10);--line2:rgba(42,34,28,.22);--ink:#2A221C;--mute:#6B5F55;--gold:#8A6420;--terra:#6B5F55;--blue:#6B5F55;--olive:#6B5F55;--amber:#946410;--field:#FFFFFF;--opt:#FFFFFF;--well:#F6F4F1;--track:rgba(42,34,28,.08);--ph:#766A60}
+:root[data-look=white] .win{box-shadow:0 1px 3px rgba(42,34,28,.06);border:1px solid rgba(42,34,28,.08)}
+:root[data-look=white] .win::before{display:none}
+:root[data-look=white] .dots i{background:#E3DED8!important}
+:root[data-look=white] .card:hover{box-shadow:0 8px 16px rgba(42,34,28,.08);background:#FFFFFF}
+:root[data-look=white] .card.g-Teaching:hover,:root[data-look=white] .card.g-Apps:hover,:root[data-look=white] .card.g-Games:hover,:root[data-look=white] .card.g-Business:hover{border-color:var(--line2)}
+:root[data-look=white] .panel{border:1px solid rgba(42,34,28,.08);box-shadow:0 24px 60px rgba(42,34,28,.18)}
+:root[data-look=white] .scrim{background:rgba(42,34,28,.25)}
+:root[data-look=white] .needs{background:#FFFFFF}
+:root[data-look=white] .steps .n{color:var(--gold)}
+:root[data-look=white] .dot{background:#B9B0A6}
+:root[data-look=white] .dot.live{background:#3E9A5E}
+:root[data-look=white] .dot.amb{background:#C8901F}
+.look{display:inline-flex;border:1px solid #C9BCAB;border-radius:4px;overflow:hidden}
+.look button{font:600 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;min-height:40px;padding:0 14px;border:0;background:#F7F2EB;color:#2A221C;cursor:pointer}
+.look button[aria-pressed=true]{background:#2A221C;color:#F7F2EB}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>try{document.documentElement.dataset.look=localStorage.getItem("dispatch-look")==="white"?"white":"dark"}catch(e){document.documentElement.dataset.look="dark"}</script>
+</head>
+<body>
+<a class="skip" href="#grid">Skip to projects</a>
+
+<style>
+.page{max-width:1180px;margin:0 auto;padding:28px max(4vw,14px) 64px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.01em}
+.tag{font:600 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;background:#F7F2EB;border:1px solid #C9BCAB;border-radius:999px;padding:10px 16px;color:#3A2F27}
+.topline .r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lbtn{font:600 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;min-height:40px;padding:0 14px;border-radius:4px;border:1px solid #C9BCAB;background:#F7F2EB;color:#2A221C;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.lbtn:hover{border-color:#2A221C}
+.win{position:relative;background:var(--win);color:var(--ink);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(60,40,25,.15),0 24px 48px -20px rgba(50,34,22,.5);margin:0 0 26px}
+.win::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(45% 55% at 15% 0%,rgba(214,171,94,.18),transparent 70%),radial-gradient(40% 50% at 88% 6%,rgba(218,140,98,.14),transparent 70%),radial-gradient(50% 40% at 50% 100%,rgba(147,183,204,.07),transparent 70%)}
+.bar{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font:600 12px/1 "Plus Jakarta Sans",sans-serif;color:var(--mute)}
+.dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%;display:block}
+.dots i:nth-child(1){background:#FF5F57}.dots i:nth-child(2){background:#FEBC2E}.dots i:nth-child(3){background:#28C840}
+.wb{position:relative;padding:clamp(22px,4vw,44px)}
+.btn{font:600 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line2);background:var(--glass);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--goldfill);color:#211B17;border-color:var(--goldfill);font-weight:700}.btn.pri:hover{background:#E3BA6E;border-color:#E3BA6E}
+.btn.sm{min-height:36px;padding:0 12px;font-size:11px}
+input,select,textarea{font:16px/1.4 "Plus Jakarta Sans",sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:10px 12px;width:100%}
+input::placeholder,textarea::placeholder{color:var(--ph)}
+select option{background:var(--opt);color:var(--ink)}
+textarea{resize:vertical;min-height:80px}
+label{font:600 11px/1.2 "Plus Jakarta Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);display:block;margin:0 0 8px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.mic{display:none}.has-mic .mic{display:inline-flex}
+.mic[aria-pressed=true]{background:var(--terra);color:#211B17;border-color:var(--terra)}
+.pill{display:inline-flex;align-items:center;gap:7px;font:600 12px/1 "Plus Jakarta Sans",sans-serif;color:var(--ink);border:1px solid var(--line2);border-radius:999px;padding:6px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:#6B706A;display:inline-block;flex:none}
+.dot.live{background:var(--live)}.dot.amb{background:var(--amber)}
+.cn{font:600 11px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+</style>
+<div class="page">
+<header class="topline">
+  <div class="brand">Dispatch</div>
+  <div class="r">
+    <span class="look" role="group" aria-label="Look"><button type="button" data-look="dark" aria-pressed="true">Dark</button><button type="button" data-look="white" aria-pressed="false">White</button></span>
+    <button class="lbtn" id="installBtn" hidden>Install app</button>
+    <a class="lbtn" href="#howto">How it works</a>
+    <span class="tag">Project queue</span>
+  </div>
+</header>
+<main id="main">
+
+<style>
+.hero{text-align:center;max-width:760px;margin:0 auto 30px}
+.kick{font:600 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:0 0 14px}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.1;font-weight:700;margin:0;letter-spacing:-.015em;text-wrap:balance}
+.quick{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:14px;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:18px}
+.quick .row{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.quick .row input{flex:1 1 260px;width:auto}
+@media(max-width:700px){.quick{grid-template-columns:minmax(0,1fr)}}
+.needs{margin:22px 0 0;border:1px solid rgba(232,176,75,.5);border-radius:12px;padding:14px 18px;background:rgba(232,176,75,.06)}
+.needs h2{font:600 12px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin:0 0 10px}
+.needs ul{margin:0;padding:0;list-style:none}
+.needs li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}.needs li:first-child{border-top:0}
+.linkish{background:none;border:0;color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:30px 0 16px}
+.tab{font:600 11px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;min-height:38px;padding:0 14px;border:1px solid var(--line);background:none;color:var(--mute);border-radius:999px;cursor:pointer}
+.tab[aria-pressed=true]{color:#211B17;background:var(--goldfill);border-color:var(--goldfill)}
+.filters input{flex:1 1 180px;width:auto;max-width:280px;margin-left:auto}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:100%;height:100%;min-height:172px;padding:16px 16px 14px;cursor:pointer;background:var(--glass);border:1px solid var(--line);border-radius:12px;transition:transform .2s ease,background .2s ease,border-color .2s ease}
+.card:hover{transform:translateY(-2px);background:var(--glass2);border-color:var(--line2)}
+.card:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.card h3{font-size:17px;font-weight:700;margin:2px 0 0;line-height:1.3;color:var(--ink)}
+.card .home{font-size:13px;color:var(--mute);margin:0}
+.card .warn{color:var(--amber);font-weight:600}
+.cf{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)}
+.slop{font:600 12px/1 "Plus Jakarta Sans",sans-serif;color:var(--mute)}
+.g-Teaching .cn,.cn.g-Teaching{color:var(--gold)}.g-Apps .cn,.cn.g-Apps{color:var(--terra)}.g-Games .cn,.cn.g-Games{color:var(--blue)}.g-Business .cn,.cn.g-Business{color:var(--olive)}
+.card.g-Teaching:hover{border-color:rgba(214,171,94,.55)}.card.g-Apps:hover{border-color:rgba(218,140,98,.55)}.card.g-Games:hover{border-color:rgba(147,183,204,.55)}.card.g-Business:hover{border-color:rgba(191,178,122,.55)}
+.state{border:1px dashed var(--line2);border-radius:12px;padding:26px;color:var(--mute);text-align:center}
+.status{position:relative;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);font:600 12px/1.4 "Plus Jakarta Sans",sans-serif;color:var(--mute)}
+.status .counts{display:flex;gap:16px;flex-wrap:wrap}
+.status .counts b{color:var(--ink);font-weight:600}
+.status .run{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.status code{font:inherit;font-weight:700;color:var(--ink)}
+</style>
+<section class="win" aria-labelledby="h1">
+  <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Dispatch · queue</span></div>
+  <div class="wb">
+    <div class="hero">
+      <p class="kick">Your projects, one place</p>
+      <h1 id="h1">Every ask goes to one project, in its <b>right place</b>.</h1>
+    </div>
+    <form class="quick" id="quick" novalidate aria-label="Add an ask">
+      <div><label for="qProj">Project</label><select id="qProj" required><option value="">Choose a project</option></select></div>
+      <div><label for="qText">What should I do?</label><textarea id="qText" rows="2" placeholder="One change per ask. Example: fix the answer key on the Module 5 quiz"></textarea></div>
+      <div class="row">
+        <label for="qDone" class="sr">Done when</label>
+        <input id="qDone" placeholder="Done when... (example: the key matches the slides)">
+        <button type="button" class="btn mic" data-for="qText" aria-pressed="false" aria-label="Dictate the ask">Speak</button>
+        <button class="btn pri" type="submit">Add to queue</button>
+      </div>
+      <p class="hint" id="qMsg" aria-live="polite"></p>
+    </form>
+    <section id="needsWrap" hidden aria-labelledby="nh"><div class="needs"><h2 id="nh">Needs you</h2><ul id="needs"></ul></div></section>
+    <div class="filters" role="group" aria-label="Filter projects">
+      <button class="tab" data-f="all" aria-pressed="true">All</button>
+      <button class="tab" data-f="Teaching" aria-pressed="false">Teaching</button>
+      <button class="tab" data-f="Apps" aria-pressed="false">Apps</button>
+      <button class="tab" data-f="Games" aria-pressed="false">Games</button>
+      <button class="tab" data-f="Business" aria-pressed="false">Business</button>
+      <label for="search" class="sr">Search projects</label>
+      <input id="search" type="search" placeholder="Search projects">
+      <button class="btn" id="newProj" type="button">New project</button>
+    </div>
+    <div id="stateMsg" class="state" role="status">Loading your board...</div>
+    <ul class="grid" id="grid" aria-label="Project cards"></ul>
+  </div>
+  <div class="status">
+    <span class="pill"><span class="dot live" aria-hidden="true"></span>Queue live</span>
+    <span class="counts" id="stats" aria-live="polite"></span>
+    <span class="run">Say <code id="runPhrase">Run my Dispatch queue</code> in any chat <button class="btn sm" id="copyRun" type="button">Copy</button></span>
+  </div>
+</section>
+
+<style>
+.dlist{list-style:none;margin:0;padding:0}
+.dlist li{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) auto;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+.dlist li:last-child{border-bottom:0}
+.dlist .p{font:600 13px/1.5 "Plus Jakarta Sans",sans-serif;color:var(--gold)}
+.dlist .r{color:var(--mute);font-size:14px;margin-top:3px}
+.dlist time{font:600 12px/1.5 "Plus Jakarta Sans",sans-serif;color:var(--mute);white-space:nowrap}
+.wh{font-size:clamp(22px,2.6vw,28px);font-weight:700;margin:0 0 14px}
+.wh b,h1 b,.quote b{color:var(--gold);font-weight:inherit}
+@media(max-width:600px){.dlist li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="win" aria-labelledby="dh">
+  <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Dispatch · report back</span></div>
+  <div class="wb"><h2 class="wh" id="dh">Recently <b>done</b></h2><ul class="dlist" id="doneList"></ul></div>
+</section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 22px;padding:0;list-style:none}
+.steps li{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:16px}
+.steps .n{display:block;font:800 30px/1 "Plus Jakarta Sans",sans-serif;color:var(--terra);margin-bottom:12px}
+.steps p{margin:0;font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.box{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.box h3{font-size:18px;margin:0 0 10px}
+.box ul{margin:0;padding-left:18px}.box li{margin:7px 0;font-size:15px}
+.box .m{color:var(--mute);font-size:14px;margin:0 0 8px}
+.scale{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.quote{text-align:center;font-size:clamp(20px,2.6vw,28px);font-weight:700;margin:26px auto 4px;max-width:30ch;text-wrap:balance}
+@media(max-width:860px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="win" id="howto" aria-labelledby="hh">
+  <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Dispatch · guide</span></div>
+  <div class="wb">
+    <h2 class="wh" id="hh">How to keep the work <b>clean</b></h2>
+    <ol class="steps">
+      <li><span class="n" aria-hidden="true">01</span><p>Pick the project first, then type or speak the ask. Every ask belongs to one project.</p></li>
+      <li><span class="n" aria-hidden="true">02</span><p>Say what done looks like, so the work stops at the right place.</p></li>
+      <li><span class="n" aria-hidden="true">03</span><p>In any chat, say "Run my Dispatch queue." Each card shows what changed.</p></li>
+      <li><span class="n" aria-hidden="true">04</span><p>Check "Needs you" for anything that couldn't be finished without you.</p></li>
+    </ol>
+    <div class="cols">
+      <div class="box">
+        <h3>Five habits that prevent slop</h3>
+        <ul>
+          <li><b>One home per project.</b> Each card points to the one repo or artifact where the real files live. A second home is a copy waiting to cause trouble.</li>
+          <li><b>One ask, one change.</b> "Fix the Module 5 quiz key" works. "Clean up the site" invites guessing.</li>
+          <li><b>Say what done looks like.</b> "Done when the timer stays above other windows."</li>
+          <li><b>Keep rules on the card.</b> "Anatomy only" or "online, no TBL" gets read before every ask.</li>
+          <li><b>Archive what you aren't using.</b> Old copies are how work lands in the wrong place.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>The slop rating</h3>
+        <p class="m">A score from 0 to 10. Lower is cleaner. Five checks, 0 to 2 points each:</p>
+        <ul>
+          <li><b>Wording:</b> filler, stock phrases, choppy fragments, em dashes.</li>
+          <li><b>Accuracy:</b> unchecked facts, wrong answer keys, invented details.</li>
+          <li><b>Fit:</b> breaks the project's rules on scope, audience or branding.</li>
+          <li><b>Clutter:</b> duplicate files, unused features, half-built extras.</li>
+          <li><b>Finish:</b> broken links, mismatched design, accessibility gaps.</li>
+        </ul>
+        <div class="scale"><span class="pill">0 to 2 Clean</span><span class="pill">3 to 4 Light</span><span class="pill">5 to 6 Noticeable</span><span class="pill">7 to 10 Heavy</span></div>
+      </div>
+      <div class="box">
+        <h3>What I can read for each card</h3>
+        <ul>
+          <li><b>GitHub repos:</b> yes. Files, recent changes and last push. "Refresh from home" updates the card.</li>
+          <li><b>Artifacts:</b> yes. I can open and edit them.</li>
+          <li><b>Claude Projects:</b> only the memory notes a Project keeps, when its memory is connected. Its chats and uploaded files stay inside it, so keep the real files in a repo or artifact.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Cleanup list: repos that look like the same project</h3>
+        <p class="m">Pick one home per group and archive the rest on GitHub (repo Settings, then Archive).</p>
+        <ul>
+          <li><b>BIO 004 anatomy:</b> new-build-bio4-solano (Fall 2026), anatomy-spring27 (Spring 2027), Solano-Anatomy-, BIOL4-Solano, Fall-2026-Anatomy</li>
+          <li><b>Anatomy lab:</b> Lab_anatomy_Active, active-anatomy-lab</li>
+          <li><b>Physiology:</b> human-physiology-Fa26, human-physiology-Fa26-old</li>
+          <li><b>Mastery OS:</b> mastery-os, new-mastery-OS-Version-2</li>
+          <li><b>Atlas:</b> new-digital-atlas (current), Anatomy-Atlas</li>
+          <li><b>ARC BIO 430:</b> BIO-430, ARC-BIO-430</li>
+        </ul>
+      </div>
+    </div>
+    <p class="quote">One home, one ask, one clear <b>finish line</b>.</p>
+  </div>
+</section>
+</main>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(40,28,20,.55);z-index:20}
+.panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(600px,calc(100% - 24px));background:var(--win);color:var(--ink);border-radius:16px;z-index:21;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.panel .bar{position:sticky;top:0;background:var(--win);z-index:1}
+.pin{padding:20px clamp(18px,3vw,28px) 32px}
+.ph{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}
+.ph .cn{display:block;margin-bottom:8px}
+.ph h2{font-size:clamp(24px,3vw,30px);line-height:1.15;margin:0;font-weight:700}
+.ph .acts{display:flex;gap:8px;flex:none}
+.sec{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.sec h3{font:600 11px/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--terra);margin:0 0 10px}
+.sec p{margin:0 0 6px;font-size:15px}
+.sec ul.snap{margin:4px 0 8px;padding-left:18px;font-size:14px}
+.loc{list-style:none;padding:0;margin:0}.loc li{padding:4px 0;font-size:15px;overflow-wrap:anywhere}
+.loc a{color:var(--ink)}
+.loc .k{display:inline-block;min-width:60px;font:600 12px "Plus Jakarta Sans",sans-serif;color:var(--mute)}
+.rules{white-space:pre-line}
+.slopbig{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
+.slopbig strong{font-size:42px;font-weight:800;line-height:1;color:var(--gold)}
+.checks{display:grid;gap:7px;margin:0 0 10px}
+.chk{display:grid;grid-template-columns:86px minmax(0,1fr) 32px;gap:10px;align-items:center;font:600 12px "Plus Jakarta Sans",sans-serif;color:var(--mute)}
+.meter{height:6px;border-radius:3px;background:var(--track);overflow:hidden}.meter i{display:block;height:100%;background:var(--gold)}
+.chk span:last-child{text-align:right}
+.comp{display:grid;gap:10px}
+.comp .row{display:flex;gap:10px;flex-wrap:wrap}
+.comp .row input{flex:1 1 220px;width:auto}
+.asks{list-style:none;margin:0;padding:0}
+.ask{border-top:1px solid var(--line);padding:12px 0}.ask:first-child{border-top:0;padding-top:2px}
+.ask .t{font-size:15px;margin:6px 0}
+.ask .dw,.ask .meta{font-size:13px;color:var(--mute);margin:0 0 6px}
+.ask .res{font-size:14px;margin:6px 0;padding:8px 10px;background:var(--well);border-radius:6px}
+.ask .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ask select{width:auto;padding:6px 10px;font-size:14px;min-height:36px}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:8px 0 0}
+.ef{display:grid;gap:14px}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="pTitle" hidden>
+  <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Dispatch · project</span></div>
+  <div class="pin">
+  <div class="ph">
+    <div><span class="cn" id="pGroup"></span><h2 id="pTitle">Project</h2></div>
+    <div class="acts"><button class="btn sm" id="pEditBtn" type="button">Edit</button><button class="btn sm" id="pClose" type="button" aria-label="Close project">Close</button></div>
+  </div>
+  <div id="pView">
+    <div id="pBody"></div>
+    <div class="sec">
+      <h3>Add an ask</h3>
+      <form class="comp" id="pForm" novalidate>
+        <label for="pAsk" class="sr">What should I do?</label>
+        <textarea id="pAsk" rows="3" placeholder="One change per ask"></textarea>
+        <div class="row">
+          <label for="pDone" class="sr">Done when</label>
+          <input id="pDone" placeholder="Done when...">
+          <button type="button" class="btn mic" data-for="pAsk" aria-pressed="false" aria-label="Dictate the ask">Speak</button>
+          <button class="btn pri" type="submit">Add</button>
+        </div>
+        <p class="hint" id="pMsg" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="sec"><h3>Queue</h3><ul class="asks" id="pAsks"></ul><div id="pDoneWrap"></div></div>
+  </div>
+  <form class="ef" id="pEdit" hidden novalidate>
+    <div><label for="eName">Project name</label><input id="eName" required></div>
+    <div><label for="eGroup">Group</label><select id="eGroup"><option>Teaching</option><option>Apps</option><option>Games</option><option>Business</option></select></div>
+    <div><label for="eHome">Home: the one place its real files live</label><input id="eHome" placeholder="https://github.com/drsrennie-stack/..."></div>
+    <div><label for="eClaude">Claude Project it came from (name, optional)</label><input id="eClaude" placeholder="Example: Physiology Canvas Build"></div>
+    <div><label for="eAlso">Other places it shows up (one per line)</label><textarea id="eAlso" rows="3"></textarea></div>
+    <div><label for="eRules">Rules for this project</label><textarea id="eRules" rows="4"></textarea></div>
+    <div><label for="eStatus">Status</label><select id="eStatus"><option value="active">Active</option><option value="paused">Paused</option></select></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn pri" type="submit">Save</button>
+      <button class="btn" type="button" id="eCancel">Cancel</button>
+      <button class="btn" type="button" id="eDelete">Delete project</button>
+    </div>
+    <p class="hint" id="eMsg" aria-live="polite"></p>
+  </form>
+  </div>
+</aside>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => { const s = String(u || '').trim(); return /^https:\/\/[^\s]+$/.test(s) ? s : ''; };
+const ST = {queued:'Queued', working:'Working', 'needs-you':'Needs you', done:'Done'};
+const CHECKS = [['wording','Wording'],['accuracy','Accuracy'],['fit','Fit'],['clutter','Clutter'],['finish','Finish']];
+let db = null, projects = [], asks = [], filter = 'all', q = '', openId = null, newMode = false, lastFocus = null, loaded = false;
+
+const slopLabel = s => s <= 2 ? 'Clean' : s <= 4 ? 'Light' : s <= 6 ? 'Noticeable' : 'Heavy';
+const ago = ms => { if (!ms) return ''; const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
+const shortLoc = u => { const s = String(u || ''); let m = s.match(/github\.com\/[^/]+\/([^/?#]+)/); if (m) return 'GitHub · ' + m[1]; if (/claude\.ai\/artifact\//.test(s)) return 'Artifact'; if (/drive\.google|docs\.google/.test(s)) return 'Google Drive'; return s; };
+const pName = id => (projects.find(p => p.id === id) || {}).name || 'Unknown project';
+const asksFor = id => asks.filter(a => a.projectId === id);
+const openCount = id => asksFor(id).filter(a => a.status === 'queued' || a.status === 'working').length;
+
+function linkOrText(v){ const u = safeUrl(v); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(shortLoc(u))}</a>` : esc(v); }
+
+function showState(msg){ const el = $('#stateMsg'); el.textContent = msg; el.hidden = !msg; }
+
+function renderStats(){
+  const wk = Date.now() - 7 * 864e5;
+  const c = s => asks.filter(a => a.status === s).length;
+  const doneWk = asks.filter(a => a.status === 'done' && (a.doneAt || a.updatedAt || 0) >= wk).length;
+  $('#stats').innerHTML = [['Queued', c('queued')], ['Working', c('working')], ['Needs you', c('needs-you')], ['Done this week', doneWk]]
+    .map(([l, n]) => `<span>${l} <b>${n}</b></span>`).join('');
+}
+
+function renderNeeds(){
+  const list = asks.filter(a => a.status === 'needs-you');
+  $('#needsWrap').hidden = !list.length;
+  $('#needs').innerHTML = list.map(a => `<li><button class="linkish" data-open="${esc(a.projectId)}">${esc(pName(a.projectId))}</button>: ${esc(a.text)}${a.result ? ` <span class="hint">(${esc(a.result)})</span>` : ''}</li>`).join('');
+}
+
+function renderGrid(){
+  const s = q.toLowerCase();
+  const list = projects.filter(p => (filter === 'all' || p.group === filter) && (!s || (p.name + ' ' + (p.home || '') + ' ' + (p.rules || '') + ' ' + (p.claudeProject || '')).toLowerCase().includes(s)));
+  if (loaded) showState(projects.length ? (list.length ? '' : 'No projects match.') : 'No projects yet. Add your first one with New project.');
+  $('#grid').innerHTML = list.map(p => {
+    const i = projects.indexOf(p) + 1, n = openCount(p.id), nu = asksFor(p.id).filter(a => a.status === 'needs-you').length;
+    const sl = p.slop && typeof p.slop.score === 'number' ? `Slop ${p.slop.score} · ${slopLabel(p.slop.score)}` : 'Slop · not rated';
+    const home = p.home ? esc(shortLoc(p.home)) : '<span class="warn">No home set</span>';
+    const pill = nu ? `<span class="pill"><span class="dot amb" aria-hidden="true"></span>Needs you</span>` : n ? `<span class="pill"><span class="dot live" aria-hidden="true"></span>${n} queued</span>` : `<span class="pill"><span class="dot" aria-hidden="true"></span>Clear</span>`;
+    const last = p.snapshot && p.snapshot.lastPush ? ` · pushed ${esc(p.snapshot.lastPush)}` : '';
+    return `<li><button class="card g-${esc(p.group || '')}" data-open="${esc(p.id)}">
+      <span class="cn">${String(i).padStart(2, '0')} · ${esc(p.group || '')}${p.status === 'paused' ? ' · paused' : ''}</span>
+      <h3>${esc(p.name)}</h3><p class="home">${home}${last}</p>
+      <span class="cf">${pill}<span class="slop">${sl}</span></span></button></li>`;
+  }).join('');
+}
+
+function renderDone(){
+  const list = asks.filter(a => a.status === 'done').sort((a, b) => (b.doneAt || b.updatedAt || 0) - (a.doneAt || a.updatedAt || 0)).slice(0, 8);
+  $('#doneList').innerHTML = list.length ? list.map(a => `<li><span class="p">${esc(pName(a.projectId))}</span><div>${esc(a.text)}${a.result ? `<div class="r">${esc(a.result)}</div>` : ''}</div><time>${esc(ago(a.doneAt || a.updatedAt))}</time></li>`).join('')
+    : '<li><span class="p">Nothing yet</span><div class="r">Finished asks show here with a note on what changed.</div><span></span></li>';
+}
+
+function fillSelect(){
+  const sel = $('#qProj'), v = sel.value;
+  sel.innerHTML = '<option value="">Choose a project</option>' + projects.filter(p => p.status !== 'paused').map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  if (projects.some(p => p.id === v)) sel.value = v;
+}
+
+function renderPanel(){
+  if (!openId || newMode) return;
+  const p = projects.find(x => x.id === openId);
+  if (!p) { closePanel(); return; }
+  $('#pGroup').textContent = p.group || ''; $('#pGroup').className = 'cn g-' + (p.group || '');
+  $('#pTitle').textContent = p.name;
+  const also = (p.also || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const sn = p.snapshot || null;
+  const snap = sn ? `<p class="hint">Checked ${esc(sn.checked || '')}${sn.lastPush ? ' · last push ' + esc(sn.lastPush) : ''}</p>
+      ${sn.summary ? `<p>${esc(sn.summary)}</p>` : ''}
+      ${Array.isArray(sn.recent) && sn.recent.length ? `<ul class="snap">${sn.recent.slice(0, 6).map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}`
+    : '<p class="hint">Nothing read yet.</p>';
+  let slop;
+  if (p.slop && typeof p.slop.score === 'number') {
+    const ch = p.slop.checks || {};
+    slop = `<div class="slopbig"><strong>${esc(p.slop.score)}</strong><span>${esc(slopLabel(p.slop.score))}${p.slop.date ? ' · rated ' + esc(p.slop.date) : ''}</span></div>
+      <div class="checks">${CHECKS.map(([k, l]) => { const v = Math.max(0, Math.min(2, Number(ch[k]) || 0)); return `<div class="chk"><span>${l}</span><span class="meter" role="img" aria-label="${l} ${v} of 2"><i style="width:${v * 50}%"></i></span><span>${v}/2</span></div>`; }).join('')}</div>
+      ${p.slop.notes ? `<p>${esc(p.slop.notes)}</p>` : ''}<button class="btn sm" data-slop="${esc(p.id)}" type="button">Queue a new slop review</button>`;
+  } else {
+    slop = `<p>Not rated yet.</p><button class="btn sm" data-slop="${esc(p.id)}" type="button">Queue a slop review</button>`;
+  }
+  $('#pBody').innerHTML = `
+    <div class="sec"><h3>Where its files live</h3><ul class="loc">
+      <li><span class="k">Home</span> ${p.home ? linkOrText(p.home) : '<span style="color:var(--amber)">No home set. Add one so asks land in the right place.</span>'}</li>
+      ${p.claudeProject ? `<li><span class="k">Claude</span> ${esc(p.claudeProject)} (Project, memory notes only)</li>` : ''}
+      ${also.map(a => `<li><span class="k">Also</span> ${linkOrText(a)}</li>`).join('')}</ul></div>
+    <div class="sec"><h3>Latest from its home</h3>${snap}<button class="btn sm" data-refresh="${esc(p.id)}" type="button">Refresh from home</button></div>
+    <div class="sec"><h3>Rules for this project</h3><p class="rules">${p.rules ? esc(p.rules) : 'No rules yet.'}</p></div>
+    <div class="sec"><h3>Slop rating</h3>${slop}</div>`;
+  const mine = asksFor(p.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const open = mine.filter(a => a.status !== 'done'), done = mine.filter(a => a.status === 'done');
+  const dotCls = s => s === 'queued' || s === 'working' ? 'live' : s === 'needs-you' ? 'amb' : '';
+  const askHtml = a => `<li class="ask"><span class="pill"><span class="dot ${dotCls(a.status)}" aria-hidden="true"></span>${esc(ST[a.status] || a.status)}</span><p class="t">${esc(a.text)}</p>
+      ${a.doneWhen ? `<p class="dw">Done when: ${esc(a.doneWhen)}</p>` : ''}${a.result ? `<p class="res">${esc(a.result)}</p>` : ''}
+      <p class="meta">Added ${esc(ago(a.createdAt))}</p>
+      <div class="ctl"><label class="sr" for="st-${esc(a.id)}">Status</label><select id="st-${esc(a.id)}" data-status="${esc(a.id)}">${Object.entries(ST).map(([k, l]) => `<option value="${k}"${k === a.status ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <button class="btn sm" type="button" data-del="${esc(a.id)}">Remove</button></div></li>`;
+  $('#pAsks').innerHTML = open.length ? open.map(askHtml).join('') : '<li class="hint">No open asks.</li>';
+  $('#pDoneWrap').innerHTML = done.length ? `<details><summary>${done.length} done</summary><ul class="asks">${done.map(askHtml).join('')}</ul></details>` : '';
+}
+
+function render(){ renderStats(); renderNeeds(); renderGrid(); renderDone(); fillSelect(); renderPanel(); }
+
+function openPanel(id, isNew){
+  lastFocus = document.activeElement; openId = id; newMode = !!isNew;
+  $('#scrim').hidden = false; $('#panel').hidden = false;
+  $('#pAsk').value = ''; $('#pDone').value = ''; $('#pMsg').textContent = '';
+  if (isNew) { startEdit(null); } else { $('#pView').hidden = false; $('#pEdit').hidden = true; $('#pEditBtn').hidden = false; renderPanel(); }
+  $('#pClose').focus();
+}
+function closePanel(){
+  openId = null; newMode = false; $('#scrim').hidden = true; $('#panel').hidden = true;
+  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+}
+function startEdit(p){
+  $('#pView').hidden = true; $('#pEdit').hidden = false; $('#pEditBtn').hidden = true; $('#eMsg').textContent = '';
+  $('#pGroup').textContent = p ? 'Edit project' : 'New project'; $('#pTitle').textContent = p ? p.name : 'Add a project';
+  $('#eName').value = p ? p.name : ''; $('#eGroup').value = p ? (p.group || 'Teaching') : 'Teaching';
+  $('#eHome').value = p ? (p.home || '') : ''; $('#eClaude').value = p ? (p.claudeProject || '') : ''; $('#eAlso').value = p ? (p.also || '') : ''; $('#eRules').value = p ? (p.rules || '') : '';
+  $('#eStatus').value = p ? (p.status || 'active') : 'active';
+  $('#eDelete').hidden = !p; $('#eDelete').dataset.confirm = ''; $('#eDelete').textContent = 'Delete project';
+  $('#eName').focus();
+}
+
+async function addAsk(pid, text, doneWhen, msgEl){
+  if (!db) { msgEl.textContent = 'Your board is not connected yet.'; return false; }
+  const now = Date.now();
+  try { await db.collection('asks').add({projectId: pid, text, doneWhen: doneWhen || '', status: 'queued', createdAt: now, updatedAt: now, result: ''}); msgEl.textContent = 'Added to the ' + pName(pid) + ' queue.'; return true; }
+  catch (e) { msgEl.textContent = 'That ask did not save. Try again.'; return false; }
+}
+
+$('#quick').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pid = $('#qProj').value, t = $('#qText').value.trim(), m = $('#qMsg');
+  if (!pid) { m.textContent = 'Choose a project first, so the ask lands in the right place.'; $('#qProj').focus(); return; }
+  if (!t) { m.textContent = 'Type what you want done.'; $('#qText').focus(); return; }
+  if (await addAsk(pid, t, $('#qDone').value.trim(), m)) { $('#qText').value = ''; $('#qDone').value = ''; }
+});
+$('#pForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('#pAsk').value.trim(), m = $('#pMsg');
+  if (!t) { m.textContent = 'Type what you want done.'; $('#pAsk').focus(); return; }
+  if (await addAsk(openId, t, $('#pDone').value.trim(), m)) { $('#pAsk').value = ''; $('#pDone').value = ''; }
+});
+
+$('#pEdit').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#eName').value.trim(), m = $('#eMsg');
+  if (!name) { m.textContent = 'Give the project a name.'; $('#eName').focus(); return; }
+  const home = $('#eHome').value.trim();
+  if (home && !safeUrl(home)) { m.textContent = 'The home should be a full link that starts with https://'; $('#eHome').focus(); return; }
+  const data = {name, group: $('#eGroup').value, home, claudeProject: $('#eClaude').value.trim(), also: $('#eAlso').value.trim(), rules: $('#eRules').value.trim(), status: $('#eStatus').value};
+  try {
+    if (newMode) {
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + Math.random().toString(36).slice(2, 6);
+      await db.doc('projects/' + id).set({...data, order: projects.length + 1});
+      newMode = false; openId = id;
+    } else {
+      await db.doc('projects/' + openId).update(data);
+    }
+    $('#pView').hidden = false; $('#pEdit').hidden = true; $('#pEditBtn').hidden = false; renderPanel();
+  } catch (err) { m.textContent = 'That did not save. Try again.'; }
+});
+$('#eCancel').addEventListener('click', () => { if (newMode) closePanel(); else { $('#pView').hidden = false; $('#pEdit').hidden = true; $('#pEditBtn').hidden = false; renderPanel(); } });
+$('#eDelete').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Tap again to delete'; return; }
+  try { await db.doc('projects/' + openId).delete(); closePanel(); } catch (err) { $('#eMsg').textContent = 'That did not delete. Try again.'; }
+});
+$('#pEditBtn').addEventListener('click', () => startEdit(projects.find(p => p.id === openId)));
+$('#pClose').addEventListener('click', closePanel);
+$('#scrim').addEventListener('click', closePanel);
+$('#newProj').addEventListener('click', () => { if (!db) { showState('Your board is not connected yet.'); return; } openPanel(null, true); });
+
+document.addEventListener('keydown', e => {
+  if ($('#panel').hidden) return;
+  if (e.key === 'Escape') { closePanel(); return; }
+  if (e.key === 'Tab') {
+    const f = [...$('#panel').querySelectorAll('button,a[href],input,select,textarea,summary')].filter(x => !x.closest('[hidden]') && !x.disabled);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+
+document.addEventListener('click', async e => {
+  const o = e.target.closest('[data-open]'); if (o) { openPanel(o.dataset.open); return; }
+  const rf = e.target.closest('[data-refresh]');
+  if (rf) { await addAsk(rf.dataset.refresh, 'Refresh from home: read the latest from this project\'s home and update its snapshot.', 'Last push, recent changes and a one-line summary show on this card.', $('#pMsg')); return; }
+  const sl = e.target.closest('[data-slop]');
+  if (sl) { await addAsk(sl.dataset.slop, 'Rate this project for AI slop and fill in its rating.', 'Slop score, the five checks and notes show on this card.', $('#pMsg')); return; }
+  const d = e.target.closest('[data-del]');
+  if (d) { if (!d.dataset.confirm) { d.dataset.confirm = '1'; d.textContent = 'Tap again'; return; } try { await db.doc('asks/' + d.dataset.del).delete(); } catch (err) { $('#pMsg').textContent = 'That did not remove. Try again.'; } return; }
+  const t = e.target.closest('.tab');
+  if (t) { filter = t.dataset.f; document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-pressed', x === t ? 'true' : 'false')); renderGrid(); }
+});
+document.addEventListener('change', async e => {
+  const s = e.target.closest('[data-status]'); if (!s) return;
+  const now = Date.now(), upd = {status: s.value, updatedAt: now};
+  if (s.value === 'done') upd.doneAt = now;
+  try { await db.doc('asks/' + s.dataset.status).update(upd); } catch (err) { $('#pMsg').textContent = 'That status did not save. Try again.'; }
+});
+$('#search').addEventListener('input', e => { q = e.target.value; renderGrid(); });
+
+$('#copyRun').addEventListener('click', async () => {
+  const b = $('#copyRun');
+  try { await navigator.clipboard.writeText($('#runPhrase').textContent); b.textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#runPhrase')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Selected'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+});
+
+/* look switch */
+const setLook = v => { document.documentElement.dataset.look = v; document.querySelectorAll('button[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === v ? 'true' : 'false')); try { localStorage.setItem('dispatch-look', v); } catch (e) {} };
+document.querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => setLook(b.dataset.look)));
+setLook(document.documentElement.dataset.look || 'dark');
+
+/* dictation */
+let dict = null, dictTarget = null, listening = false;
+document.addEventListener('click', e => {
+  const m = e.target.closest('.mic'); if (!m || !dict) return;
+  if (listening) { dict.stop().catch(() => {}); return; }
+  dictTarget = document.getElementById(m.dataset.for);
+  document.querySelectorAll('.mic').forEach(b => b.setAttribute('aria-pressed', b === m ? 'true' : 'false'));
+  dict.start().catch(err => { const c = err && (err.code || err); if (c === 'not_granted') document.body.classList.remove('has-mic'); document.querySelectorAll('.mic').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+});
+
+if (window.claude && claude.use) {
+  claude.use('dictation').then(d => {
+    if (!d) return; dict = d; document.body.classList.add('has-mic');
+    d.onFinal(({text}) => { if (dictTarget) dictTarget.value = (dictTarget.value + ' ' + text).trim(); });
+    d.onState(({state}) => { listening = state === 'listening'; if (!listening) document.querySelectorAll('.mic').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+  }).catch(() => {});
+
+  claude.use('desktop').then(async d => {
+    try { const s = await d?.install?.state?.(); if (s === 'available') { const b = $('#installBtn'); b.hidden = false; b.addEventListener('click', () => d.install.request().catch(() => {})); } } catch (e) {}
+  }).catch(() => {});
+
+  claude.use('db').then(d => {
+    if (!d) { showState('Open this page in Claude to load your board.'); return; }
+    db = d;
+    const timer = setTimeout(() => { if (!loaded) showState("Can't reach your board yet. It will load when the connection comes back."); }, 10000);
+    db.collection('projects').onSnapshot(s => {
+      projects = s.docs.map(x => ({id: x.id, ...x.data()})).sort((a, b) => (a.order || 999) - (b.order || 999) || String(a.name).localeCompare(String(b.name)));
+      if (!s.metadata.fromCache) { loaded = true; clearTimeout(timer); }
+      if (s.docs.length) loaded = true;
+      render();
+    }, () => { clearTimeout(timer); showState('Your board could not load. Reopen the page to try again.'); });
+    db.collection('asks').onSnapshot(s => { asks = s.docs.map(x => ({id: x.id, ...x.data()})); render(); }, () => {});
+  }).catch(() => showState('Open this page in Claude to load your board.'));
+} else {
+  showState('Open this page in Claude to load your board.');
+}
+render();
+
+/* iframe height sender */
+(function(){ const id = 'dispatch'; const send = () => { try { parent.postMessage({id, height: document.documentElement.scrollHeight}, '*'); } catch (e) {} };
+  window.addEventListener('load', send); window.addEventListener('resize', send); try { new ResizeObserver(send).observe(document.body); } catch (e) {} })();
+}
+</script>
+</body>
+</html>
